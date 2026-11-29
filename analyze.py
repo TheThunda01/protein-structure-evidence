@@ -79,37 +79,59 @@ def figures(result, directory):
 
 
 def publish(directory, output_dir):
-    """Replace the generated files together, preserving any unrelated files."""
+    """Publish generated files under the writer lock and retain a backup if rollback fails."""
     output_dir = output_dir.resolve()
     staged = {path.name: path for path in directory.iterdir()}
     managed = sorted(set(staged) | {"evidence_profiles.png", "backbone_overlay.png"})
-    backup = directory / "previous"
-    backup.mkdir()
     with FileLock(output_dir.parent / f".{output_dir.name}.publish.lock"):
         output_dir.mkdir(parents=True, exist_ok=True)
-        for name in managed:
-            previous = output_dir / name
-            if previous.is_symlink() or previous.is_file():
-                shutil.copy2(previous, backup / name, follow_symlinks=False)
-            elif previous.exists():
-                raise ValidationError(f"Expected an output file at {previous}")
-        changed = []
+        backup = Path(tempfile.mkdtemp(prefix=f".{output_dir.name}.recovery-", dir=output_dir.parent))
+        absent = []
         try:
             for name in managed:
+                previous = output_dir / name
+                if previous.is_symlink() or previous.is_file():
+                    shutil.copy2(previous, backup / name, follow_symlinks=False)
+                elif previous.exists():
+                    raise ValidationError(f"Expected an output file at {previous}")
+                else:
+                    absent.append(name)
+            (backup / "absent-files.json").write_text(json.dumps(absent) + "\n", encoding="utf-8")
+        except (OSError, ValidationError, KeyboardInterrupt):
+            shutil.rmtree(backup)
+            raise
+
+        attempted = []
+        try:
+            for name in managed:
+                # A signal can arrive immediately after replacement, before Python resumes.
+                attempted.append(name)
                 destination = output_dir / name
                 if name in staged:
                     os.replace(staged[name], destination)
                 else:
                     destination.unlink(missing_ok=True)
-                changed.append(name)
-        except OSError:
-            for name in reversed(changed):
-                previous = backup / name
-                if previous.is_symlink() or previous.exists():
-                    os.replace(previous, output_dir / name)
-                else:
-                    (output_dir / name).unlink(missing_ok=True)
+        except (OSError, KeyboardInterrupt):
+            try:
+                restoring = directory / "restoring"
+                restoring.mkdir()
+                for name in reversed(attempted):
+                    destination = output_dir / name
+                    if name in absent:
+                        destination.unlink(missing_ok=True)
+                    else:
+                        # Keep every original in the recovery directory until rollback finishes.
+                        restored = restoring / name
+                        shutil.copy2(backup / name, restored, follow_symlinks=False)
+                        os.replace(restored, destination)
+            except (OSError, KeyboardInterrupt) as error:
+                raise ValidationError(
+                    f"Could not finish restoring {output_dir}. Previous files and absent-files.json "
+                    f"are in {backup}. Restore them before running the analysis again."
+                ) from error
+            shutil.rmtree(backup)
             raise
+        shutil.rmtree(backup)
 
 
 def run(data_dir, output_dir, fit_min_plddt=0.0, make_figures=True):

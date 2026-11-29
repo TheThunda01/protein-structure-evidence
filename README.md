@@ -40,6 +40,10 @@ python -m unittest discover -s tests -v
 
 All source snapshots are included; analysis runs offline after dependencies are installed. The command above writes `reproduced-results/`, leaving the recorded `results/` available for comparison. `make test` runs the same test command; `make demo` uses the default output directory and regenerates `results/`. The optional [retrieval script](scripts/fetch_data.py) accepts downloaded inputs only when their fingerprints match the recorded snapshot.
 
+When two analyses target the same directory, they take turns publishing. A file error or Ctrl-C during publication triggers a rollback. If restoration also fails, the error names a recovery directory beside the output directory. Pause other writers, copy the saved files back (preserving any symbolic links), and remove the files listed in `absent-files.json` from the output directory. Those paths were absent before the run. Verify the recovered outputs before deleting the backup.
+
+Each file is replaced separately. Read a finished result after the command exits successfully. The rollback handles exceptions raised in Python. A forced process termination or power loss can leave an incomplete result.
+
 Git attributes preserve source and saved-bundle bytes across checkouts, including on Windows. Re-saving those inputs with different line endings can correctly trigger a fingerprint failure.
 
 To inspect the fitted model in a molecular viewer, choose a new output directory:
@@ -127,6 +131,6 @@ The [21 October 2026 maintenance and scientific review](docs/review-2026-10-21.m
 
 ## Development and reuse
 
-The 38 tests check mapping, geometry, confidence semantics, failure cases, deterministic outputs, exported coordinates, and altered bundles. Two tests specifically require symbolic-link creation and are reported as skipped when the account or filesystem cannot create links; unrelated checks still run. Linux CI requires those two tests to run, then runs the analysis, export, and verification on Python 3.12. See [contributing](CONTRIBUTING.md) for development expectations.
+The tests check mapping, geometry, confidence semantics, failure cases, deterministic outputs, exported coordinates, and altered bundles. Two tests specifically require symbolic-link creation and are reported as skipped when the account or filesystem cannot create links; unrelated checks still run. Linux CI requires those two tests to run, then runs the analysis, export, and verification on Python 3.12. See [contributing](CONTRIBUTING.md) for development expectations.
 
 Code is MIT licensed. Source data and derived model coordinates retain their [reuse conditions and attribution](data/README.md). No code was copied from related tools.
