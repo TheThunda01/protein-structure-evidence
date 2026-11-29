@@ -1,12 +1,12 @@
 # Protein structure evidence
 
-**How much does a predicted protein structure tell us when we also have an experimental model?** This example compares two models of human carbonic anhydrase II. It maps corresponding residues, aligns their backbones, and displays predicted confidence separately from experimental displacement parameters.
+**Where does an AlphaFold prediction agree with an experimental structure, and where do they differ?** This case follows human carbonic anhydrase II from its residue labels to an overlay of the two backbones. Each point in the displacement plot represents the distance between a pair of matched alpha-carbon atoms after alignment.
 
 ## Why this project
 
 This supports [From biological measurements to better experiments](https://github.com/TheThunda01/TheThunda01/blob/main/PROJECT_GUIDE.md) by separating structural agreement from evidence of function, and showing why mapping and comparison choices matter.
 
-An attractive structural overlay can hide differences between two models. This example shows the residue correspondence, source records, and fitting choices behind the image. Start with the [project context](docs/project-context.md) or [biology guide](docs/biology-and-concepts.md).
+The two backbones almost coincide after alignment. The displacement plot picks out residue 3, where the models still differ by about 6.5 Å. The residue table lets you trace that point back to its coordinates and experimental occupancy. Start with the [project context](docs/project-context.md) or [biology guide](docs/biology-and-concepts.md).
 
 This educational case study was developed with AI assistance and checked with executable examples. It is not a new structure determination or a functional validation study.
 
@@ -40,6 +40,10 @@ python -m unittest discover -s tests -v
 
 All source snapshots are included; analysis runs offline after dependencies are installed. The command above writes `reproduced-results/`, leaving the recorded `results/` available for comparison. `make test` runs the same test command; `make demo` uses the default output directory and regenerates `results/`. The optional [retrieval script](scripts/fetch_data.py) accepts downloaded inputs only when their fingerprints match the recorded snapshot.
 
+When two analyses target the same directory, they take turns publishing. A file error or Ctrl-C during publication triggers a rollback. If restoration also fails, the error names a recovery directory beside the output directory. Pause other writers, copy the saved files back (preserving any symbolic links), and remove the files listed in `absent-files.json` from the output directory. Those paths were absent before the run. Verify the recovered outputs before deleting the backup.
+
+Each file is replaced separately. Read a finished result after the command exits successfully. The rollback handles exceptions raised in Python. A forced process termination or power loss can leave an incomplete result.
+
 Git attributes preserve source and saved-bundle bytes across checkouts, including on Windows. Re-saving those inputs with different line endings can correctly trigger a fingerprint failure.
 
 To inspect the fitted model in a molecular viewer, choose a new output directory:
@@ -53,6 +57,8 @@ The export refuses an existing destination. Verification reads the bundle, check
 
 ## Example results
 
+Across **258 matched Cα pairs**, the root-mean-square deviation was **0.531 Å**. At **residue 3**, the two coordinates were **6.499 Å** apart. Look up UniProt position 3 for the predicted confidence (pLDDT **69.06**) and experimental occupancy (**0.50**). These measurements describe the local disagreement. [Residue comparison](results/residue_comparison.csv) · [Evidence profiles](results/evidence_profiles.png)
+
 | Output | Purpose |
 | --- | --- |
 | [Report](results/report.md) / [summary JSON](results/summary.json) | Counts, fit settings, and descriptive results. |
@@ -62,8 +68,6 @@ The export refuses an existing destination. Verification reads the bundle, check
 | [Evidence profiles](results/evidence_profiles.png) / [backbone overlay](results/backbone_overlay.png) | Distinct evidence panels and matched Cα traces. |
 | [Exported model](examples/alignment/aligned_prediction.pdb), [transform](examples/alignment/transform.json), [receipt](examples/alignment/receipt.json) | Full predicted model in the experimental coordinate frame, plus reproducible fit selection and integrity metadata. |
 | [Verification report](examples/verification/report.json) | Read-only check of the saved bundle against pinned inputs; includes fit counts, file hashes, and runtime-metadata limits. |
-
-The default fit uses **258 Cα pairs**, with RMSD **0.531 Å**. The largest displacement is **6.499 Å** at canonical residue **3**, where predicted local distance difference test (pLDDT) confidence is **69.06** and experimental Cα occupancy is **0.50**. These observations describe the disagreement but do not establish its cause.
 
 Figure 1 explains why residue mapping comes before the structural fit. The numbering gap is a label difference; the first two positions lack comparable experimental Cα coordinates.
 
@@ -127,6 +131,6 @@ The [21 October 2026 maintenance and scientific review](docs/review-2026-10-21.m
 
 ## Development and reuse
 
-The 38 tests check mapping, geometry, confidence semantics, failure cases, deterministic outputs, exported coordinates, and altered bundles. Two tests specifically require symbolic-link creation and are reported as skipped when the account or filesystem cannot create links; unrelated checks still run. Linux CI requires those two tests to run, then runs the analysis, export, and verification on Python 3.12. See [contributing](CONTRIBUTING.md) for development expectations.
+The tests check mapping, geometry, confidence semantics, failure cases, deterministic outputs, exported coordinates, and altered bundles. Two tests specifically require symbolic-link creation and are reported as skipped when the account or filesystem cannot create links; unrelated checks still run. Linux CI requires those two tests to run, then runs the analysis, export, and verification on Python 3.12. See [contributing](CONTRIBUTING.md) for development expectations.
 
 Code is MIT licensed. Source data and derived model coordinates retain their [reuse conditions and attribution](data/README.md). No code was copied from related tools.

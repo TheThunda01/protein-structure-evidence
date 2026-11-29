@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from analyze import run
+from analyze import publish, run
 from structure_evidence import (Atom, ValidationError, author_key, comparison, kabsch,
                                 parse_pdb, residue_mapping, rmsd, select_atoms, verify_inputs)
 
@@ -185,6 +185,84 @@ class RealSnapshotTests(unittest.TestCase):
             self.assertEqual(before,{p.name:p.read_bytes() for p in out.iterdir()})
             verify_inputs(ROOT/"data")
             self.assertFalse(first["plots_generated"])
+
+    def test_interrupted_publication_restores_previous_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / "results"
+            run(ROOT / "data", out, make_figures=False)
+            (out / "backbone_overlay.png").write_bytes(b"previous figure")
+            (out / "notes.txt").write_text("keep my notes")
+            before = {p.name: p.read_bytes() for p in out.iterdir()}
+            replace = os.replace
+
+            def fail_at_summary(source, target):
+                if source.name == "summary.json" and source.parent.name != "restoring":
+                    raise OSError("could not publish summary")
+                replace(source, target)
+
+            with patch("analyze.os.replace", side_effect=fail_at_summary):
+                with self.assertRaisesRegex(OSError, "could not publish summary"):
+                    run(ROOT / "data", out, fit_min_plddt=90, make_figures=False)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in out.iterdir()})
+
+    def test_interrupt_after_replacement_restores_old_files_and_removes_new_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "results"
+            out.mkdir()
+            (out / "backbone_overlay.png").write_bytes(b"old plot")
+            (out / "summary.json").write_bytes(b"old summary")
+            (out / "notes.txt").write_bytes(b"unrelated")
+            before = {p.name: p.read_bytes() for p in out.iterdir()}
+            with tempfile.TemporaryDirectory(dir=root) as staging:
+                stage = Path(staging)
+                (stage / "report.md").write_bytes(b"new report")
+                (stage / "summary.json").write_bytes(b"new summary")
+                replace = os.replace
+
+                def interrupt_after_summary(source, destination):
+                    replace(source, destination)
+                    if source == stage / "summary.json":
+                        raise KeyboardInterrupt
+
+                with patch("analyze.os.replace", side_effect=interrupt_after_summary):
+                    with self.assertRaises(KeyboardInterrupt):
+                        publish(stage, out)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in out.iterdir()})
+            self.assertEqual(list(root.glob(".results.recovery-*")), [])
+
+    def test_failed_rollback_keeps_every_original_after_staging_cleanup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "results"
+            out.mkdir()
+            (out / "backbone_overlay.png").write_bytes(b"old plot")
+            (out / "report.md").write_bytes(b"old report")
+            original = {p.name: p.read_bytes() for p in out.iterdir()}
+            with tempfile.TemporaryDirectory(dir=root) as staging:
+                stage = Path(staging)
+                (stage / "report.md").write_bytes(b"new report")
+                (stage / "summary.json").write_bytes(b"new summary")
+                replace = os.replace
+
+                def fail_publication_and_restoration(source, destination):
+                    if source == stage / "summary.json":
+                        raise OSError("could not publish summary")
+                    if source.name == "backbone_overlay.png" and source.parent.name == "restoring":
+                        raise OSError("could not restore figure")
+                    replace(source, destination)
+
+                with patch("analyze.os.replace", side_effect=fail_publication_and_restoration):
+                    with self.assertRaisesRegex(ValidationError, "Could not finish restoring") as caught:
+                        publish(stage, out)
+            backup, = root.glob(".results.recovery-*")
+            self.assertIn(str(backup), str(caught.exception))
+            self.assertEqual((out / "report.md").read_bytes(), b"old report")
+            self.assertFalse((out / "backbone_overlay.png").exists())
+            for name, content in original.items():
+                self.assertEqual((backup / name).read_bytes(), content)
+            self.assertEqual(json.loads((backup / "absent-files.json").read_text()),
+                             ["evidence_profiles.png", "summary.json"])
 
     def test_no_plots_does_not_leave_stale_figures(self):
         with tempfile.TemporaryDirectory() as temp:
