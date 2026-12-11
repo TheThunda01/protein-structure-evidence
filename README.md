@@ -1,16 +1,22 @@
 # Protein structure evidence
 
-**Where does an AlphaFold prediction agree with an experimental structure, and where do they differ?** This case follows human carbonic anhydrase II from its residue labels to an overlay of the two backbones. Each point in the displacement plot represents the distance between a pair of matched alpha-carbon atoms after alignment.
+**How can two protein backbones agree overall but differ at one position?** Compare an AlphaFold prediction of human carbonic anhydrase II with the experimental structure. After alignment, the root-mean-square deviation (RMSD) across 258 matched alpha-carbon (Cα) pairs is **0.531 Å**. At position 3, the two atoms are **6.499 Å** apart.
+
+[Inspect the results](#example-results) · [Compare the backbones](docs/figures/chimerax-overlay.png) · [Run the analysis](#quick-start)
+
+![Each dot measures a single pair of alpha-carbon atoms. Position 3 differs by 6.499 Å, while the overall RMSD is 0.531 Å.](docs/figures/displacement.svg)
+
+Each dot shows the distance between two matched atoms. The dashed line summarizes all pairs. Positions 1 and 2 lack comparable coordinates. [Inspect individual distances](results/residue_comparison.csv) · [Check the overall calculation](results/fit_sensitivity.csv)
 
 ## Why this project
 
 This supports [From biological measurements to better experiments](https://github.com/TheThunda01/TheThunda01/blob/main/PROJECT_GUIDE.md) by separating structural agreement from evidence of function, and showing why mapping and comparison choices matter.
 
-The two backbones almost coincide after alignment. The displacement plot picks out residue 3, where the models still differ by about 6.5 Å. The residue table lets you trace that point back to its coordinates and experimental occupancy. Start with the [project context](docs/project-context.md) or [biology guide](docs/biology-and-concepts.md).
+The residue table lets you trace the point at position 3 back to its experimental occupancy and predicted confidence. Start with the [project context](docs/project-context.md) or [biology guide](docs/biology-and-concepts.md).
 
 This educational case study was developed with AI assistance and checked with executable examples. It is not a new structure determination or a functional validation study.
 
-**Training or template overlap cannot be excluded:** 2CBA was available before AlphaFold2 training, and the training/template inputs for this prediction have not been audited. Root-mean-square deviation (RMSD) summarizes the distance between matched atoms as the square root of their mean squared distance. A small fitted RMSD here does not establish independent generalization.
+**Training or template overlap cannot be excluded:** 2CBA was available before AlphaFold2 training, and the training/template inputs for this prediction have not been audited. RMSD is the square root of the mean squared distance between matched atoms. A small fitted RMSD here does not establish independent generalization.
 
 ## What it does
 
@@ -79,7 +85,7 @@ Figure 2 shows a second distinction: lowering the RMSD on a selected subset does
 
 ![Fit-subset RMSD falls from 0.531 to 0.337 angstrom as pLDDT cutoffs increase, while all-pair RMSD remains near 0.53 angstrom](docs/figures/fit-selection.svg)
 
-**Figure 2. Atom selection changes the reported RMSD.** Values come from [the three fixed sensitivity settings](results/fit_sensitivity.csv). Circles summarize the fitted subset; squares evaluate all 258 pairs after the same fit. These are descriptive analyses of one structure pair, not independent tests of prediction accuracy. The [figure builder](tools/build_documentation_figures.py) recreates Figures 1–2 without refitting a structure.
+**Figure 2. Atom selection changes the reported RMSD.** Values come from [the three fixed sensitivity settings](results/fit_sensitivity.csv). Circles summarize the fitted subset; squares evaluate all 258 pairs after the same fit. These are descriptive analyses of one structure pair, not independent tests of prediction accuracy. The [figure builder](tools/build_documentation_figures.py) recreates the opening plot and Figures 1–2 without refitting a structure.
 
 Table 1 distinguishes the quantities in the figures by their units, denominators and interpretation limits.
 

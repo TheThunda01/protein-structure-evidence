@@ -93,14 +93,44 @@ def selection_figure(out, previews):
          "At pLDDT cutoffs zero, 70 and 90, fitted subsets contain 258, 257 and 256 pairs. Subset RMSD falls while the all-pair RMSD stays near 0.53 angstrom. Exact values are retained in fit_sensitivity.csv.",previews)
 
 
+def displacement_figure(out, previews):
+    rows = read_rows("results/residue_comparison.csv")
+    points = {int(r["uniprot_position"]): float(r["ca_displacement_A"])
+              for r in rows if r["included_in_fit"] == "True"}
+    full_fit = next(row for row in read_rows("results/fit_sensitivity.csv")
+                    if float(row["min_plddt"]) == 0)
+    assert len(points) == int(full_fit["fit_residues"])
+    rmsd = float(full_fit["all_matched_rmsd_A"])
+    title = "One structure pair, two scales of agreement"
+    local = f"Position 3   •   {points[3]:.3f} Å apart"
+    overall = f"Overall RMSD   •   {rmsd:.3f} Å across {len(points)} pairs"
+    fig, ax = plt.subplots(figsize=(9.4, 3.6))
+    ax.set_title(title, loc="left", fontsize=16, fontweight="bold", pad=16)
+    ax.set(xlim=(0, 262), ylim=(0, 7.2), xlabel="UniProt position",
+           ylabel="Cα displacement (Å)")
+    ax.set_xticks([3, 50, 100, 150, 200, 260])
+    ax.grid(axis="y", color=PALE)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.scatter(list(points), list(points.values()), s=11, color=TEAL, zorder=2)
+    ax.axhline(rmsd, color=BLUE, linestyle="--", linewidth=1.4)
+    ax.scatter(3, points[3], s=45, color=INK, zorder=3)
+    ax.annotate(local, (3, points[3]), (27, points[3]), va="center", weight="bold",
+                arrowprops={"arrowstyle": "-", "color": INK, "shrinkB": 7})
+    ax.annotate(overall, (225, rmsd), (90, 3.7), va="center", weight="bold", color=BLUE,
+                arrowprops={"arrowstyle": "->", "color": BLUE})
+    save(fig, out, "displacement.svg", title,
+         f"{local}. {overall}. Positions 1 and 2 lack matched coordinates.", previews)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir",type=Path,default=ROOT/"docs/figures")
     parser.add_argument("--preview-dir",type=Path)
     args=parser.parse_args();args.output_dir.mkdir(parents=True,exist_ok=True)
     mapping_figure(args.output_dir,args.preview_dir);selection_figure(args.output_dir,args.preview_dir)
+    displacement_figure(args.output_dir, args.preview_dir)
     sources=["results/residue_comparison.csv","results/fit_sensitivity.csv"]
-    record={"scope":"Documentation views of existing computed results; no new structural fitting", "sources":[{"path":p,"sha256":hashlib.sha256((ROOT/p).read_bytes()).hexdigest()} for p in sources],"figures":["residue-mapping.svg","fit-selection.svg"],"command":"python tools/build_documentation_figures.py"}
+    record={"scope":"Documentation views of existing computed results; no new structural fitting", "sources":[{"path":p,"sha256":hashlib.sha256((ROOT/p).read_bytes()).hexdigest()} for p in sources],"figures":["residue-mapping.svg","fit-selection.svg","displacement.svg"],"command":"python tools/build_documentation_figures.py"}
     (args.output_dir/"provenance.json").write_text(json.dumps(record,indent=2)+"\n")
 
 

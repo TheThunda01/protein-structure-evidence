@@ -12,7 +12,8 @@
   ],
   "figures": [
     "residue-mapping.svg",
-    "fit-selection.svg"
+    "fit-selection.svg",
+    "displacement.svg"
   ],
   "command": "python tools/build_documentation_figures.py"
 }
