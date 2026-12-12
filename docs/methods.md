@@ -4,9 +4,9 @@ Terminology: [glossary](glossary.md). Scientific and operational choices: [assum
 
 The aligned-coordinate export applies the computed proper rigid transform to all predicted atoms. It preserves the fit, baseline results, and their scientific interpretation. See the [input/output contract and failure behavior](practical-use.md) for its requirements and the [rapid review](literature-review.md) for the evidence and software inspection behind it.
 
-The round-2 `verify_alignment.py` command checks a bundle against a fixed source-manifest hash, recomputes the fit, and regenerates every exported atom. It reuses the fitter, so it checks reproducibility rather than independently validating the algorithm. The [practical-use contract](practical-use.md#input-and-output-contract) specifies its schema, tolerance, metadata limits and failure behavior. The [separate search update](search-update-02.json) preserves the original review log.
+The `verify_alignment.py` command checks a bundle against a fixed source-manifest hash, recomputes the fit, and regenerates every exported atom. It reuses the fitter, so it checks reproducibility rather than independently validating the algorithm. The [practical-use contract](practical-use.md#input-and-output-contract) specifies its schema, tolerance, metadata limits and failure behavior. The [separate search update](search-update-02.json) preserves the original review log.
 
-## Fixed inputs, not an unrestricted structure matcher
+## Fixed inputs
 
 This analysis accepts only UniProt P00918, experimental 2CBA chain A, and AlphaFold DB model v6. It checks every source file against its fingerprint in `data/provenance.json` and stops if a byte differs. JSON API snapshots were serialized with `json.dumps(parsed_json, indent=2)`; coordinate files and the AlphaFold confidence sidecar retain their downloaded bytes. A checksum establishes file identity, not scientific accuracy.
 
@@ -43,3 +43,13 @@ For context, the analysis calculates experimental zinc distances to the three hi
 2CBA is a historical structure. Training or template overlap with AlphaFold cannot be excluded, so this is not an independent generalization benchmark. Fitted differences also mix prediction behavior, chemical-state differences, experimental environment and model uncertainty. Their causes are not identifiable here. The calculation does not test side-chain accuracy, dynamics, protonation, activity, affinity, clinical relevance, or a proposed mechanism.
 
 Matplotlib generates the figures. The tables round numerical outputs to six decimal places; fitting uses unrounded coordinates. Tests cover rigid transformations/reflections, mapping/numbering errors, alternate atoms, missing positions, checksums, fixed numerical results, and deterministic tabular output.
+
+## How much does position 3 contribute?
+
+Use the 258 nonempty values in the `ca_displacement_A` column of the [residue comparison](../results/residue_comparison.csv). Positions 1 and 2 have no paired distance. Counting them as zeros would change the denominator.
+
+1. Square each distance and add the results. The sum is about 72.80945 Å².
+2. Divide by 258 and take the square root. The result is 0.531232 Å, matching the [all-pairs RMSD](../results/fit_sensitivity.csv) to six decimal places.
+3. At position 3 the distance is 6.499141 Å. Its share of the squared total is 6.499141² / 72.80945 ≈ **58.0%**.
+
+The percentage describes one contribution to the sum before the square root. It does not give the change in RMSD from refitting the other positions. The confidence and occupancy columns describe different aspects of the two models and cannot establish the cause of the difference.
