@@ -1,29 +1,27 @@
 # Protein structure evidence
 
-**How can two protein backbones agree overall but differ at one position?** Compare an AlphaFold prediction of human carbonic anhydrase II with the experimental structure. After alignment, the root-mean-square deviation (RMSD) across 258 matched alpha-carbon (Cα) pairs is **0.531 Å**. At position 3, the two atoms are **6.499 Å** apart.
+How much can one position affect a structural comparison? In this alignment of two models of human carbonic anhydrase II, **one of 258 matched positions accounts for 58.0% of the sum of squared distances**. The [experimental model](https://www.rcsb.org/structure/2CBA) and [AlphaFold prediction](data/alphafold_P00918.json) differ by 6.499 Å at position 3. The [root-mean-square deviation (RMSD)](results/fit_sensitivity.csv) across all matched alpha-carbon (Cα) pairs is 0.531 Å.
 
 [Inspect the results](#example-results) · [Compare the backbones](docs/figures/chimerax-overlay.png) · [Run the analysis](#quick-start)
 
 ![Each dot measures a single pair of alpha-carbon atoms. Position 3 differs by 6.499 Å, while the overall RMSD is 0.531 Å.](docs/figures/displacement.svg)
 
-Each dot shows the distance between two matched atoms. The dashed line summarizes all pairs. Positions 1 and 2 lack comparable coordinates. [Inspect individual distances](results/residue_comparison.csv) · [Check the overall calculation](results/fit_sensitivity.csv)
+The dashed line marks the RMSD. Positions 1 and 2 lack comparable coordinates. [Check the calculation](docs/methods.md#how-much-does-position-3-contribute) · [Inspect all 260 positions](results/residue_comparison.csv)
 
 ## Why this project
 
-This supports [From biological measurements to better experiments](https://github.com/TheThunda01/TheThunda01/blob/main/PROJECT_GUIDE.md) by separating structural agreement from evidence of function, and showing why mapping and comparison choices matter.
+RMSD gives more weight to large differences because it squares each distance before averaging. The [residue table](results/residue_comparison.csv) shows where the models disagree. The [fit comparison](results/fit_sensitivity.csv) shows how the summary changes when the set of positions changes.
 
-The residue table lets you trace the point at position 3 back to its experimental occupancy and predicted confidence. Start with the [project context](docs/project-context.md) or [biology guide](docs/biology-and-concepts.md).
+The [2CBA record](data/2cba_entry.json) was released in 1993, before [AlphaFold2](https://doi.org/10.1038/s41586-021-03819-2). The training data and templates used for this prediction have not been audited for overlap with 2CBA. This case can illustrate geometric agreement. It cannot establish performance on unseen structures or verify protein function.
 
-This educational case study was developed with AI assistance and checked with executable examples. It is not a new structure determination or a functional validation study.
-
-**Training or template overlap cannot be excluded:** 2CBA was available before AlphaFold2 training, and the training/template inputs for this prediction have not been audited. RMSD is the square root of the mean squared distance between matched atoms. A small fitted RMSD here does not establish independent generalization.
+[Project context](docs/project-context.md) · [Biology guide](docs/biology-and-concepts.md) · [Portfolio guide](https://github.com/TheThunda01/TheThunda01/blob/main/PROJECT_GUIDE.md)
 
 ## What it does
 
 | Source | Selected evidence |
 | --- | --- |
-| [UniProt P00918](https://www.uniprot.org/uniprotkb/P00918/entry) | Canonical (reference) human carbonic anhydrase II (CAII) sequence, 260 amino-acid residues; sequence version 2. |
-| [PDB 2CBA](https://www.rcsb.org/structure/2CBA) | Chain A, X-ray model at 1.54 ångströms (Å; $`1\,\text{Å} = 10^{-10}\,\mathrm{m}`$) resolution; no reported amino-acid mutations; zinc is the only nonwater ligand. |
+| [UniProt P00918](https://www.uniprot.org/uniprotkb/P00918/entry) | [Reference sequence](data/uniprot_P00918.json) for human carbonic anhydrase II (CAII), 260 residues, sequence version 2. |
+| [PDB 2CBA](https://www.rcsb.org/structure/2CBA) | Chain A, X-ray model at 1.54 ångströms (Å) resolution. The entry lists 260 deposited residues and 258 modeled residues. |
 | [AlphaFold DB P00918](https://alphafold.ebi.ac.uk/entry/P00918) | Pinned `AF-P00918-F1-model_v6`, generated 1 August 2025 by the AlphaFold Monomer v2.0 pipeline. |
 
 The code maps depositor residue labels to the reference sequence using RCSB (Research Collaboratory for Structural Bioinformatics) metadata and SIFTS (Structure Integration with Function, Taxonomy and Sequences). It checks amino-acid identities, aligns corresponding alpha-carbon (Cα) coordinates to compare the backbones, and cross-checks the prediction's confidence column against the separate AlphaFold confidence file.
@@ -32,7 +30,15 @@ An optional export saves the transformed prediction for external inspection, wit
 
 An optional ChimeraX script verifies that saved bundle, opens both models without another fit, and saves a labeled view plus a native inspection session.
 
-Canonical positions 1–2 have no comparable experimental Cα coordinates. The Protein Data Bank (PDB) record declares an acetyl (ACE) cap instead of canonical Met1, and Ser2 is unmodeled. Later, author numbering jumps from 125 to 127 while canonical numbering remains continuous: author 127 maps to UniProt 126. An absent author number is not necessarily a missing amino acid.
+### Why 258 of 260 positions match
+
+| UniProt position | What the [mapping](docs/methods.md#residue-correspondence) shows | Included in the fit? |
+| --- | --- | --- |
+| 1 | The experimental record lists an acetyl cap in place of the reference methionine. | No |
+| 2 | Serine maps to the reference sequence but lacks an experimental Cα coordinate. | No |
+| 126 | The authors’ numbering skips 126. Their residue 127 maps to reference position 126 and has a Cα coordinate. | Yes |
+
+The [complete table](results/residue_comparison.csv) distinguishes a gap in numbering from a missing coordinate.
 
 ## Quick start
 
@@ -121,7 +127,7 @@ Use this example to learn residue mapping, numerical geometry, and the limits of
 
 ## Documentation
 
-The [21 October 2026 maintenance and scientific review](docs/review-2026-10-21.md) records the latest checks and their limits. Earlier review records remain available below.
+The [21 October 2026 review](docs/review-2026-10-21.md) records the checks completed on that date.
 
 [Glossary](docs/glossary.md) · [Assumptions and justifications](docs/assumptions.md) · [Reference audit](docs/reference-audit.json) · [Review record, 20 October 2026](docs/review-2026-10-20.md)
 
@@ -139,4 +145,4 @@ The [21 October 2026 maintenance and scientific review](docs/review-2026-10-21.m
 
 The tests check mapping, geometry, confidence semantics, failure cases, deterministic outputs, exported coordinates, and altered bundles. Two tests specifically require symbolic-link creation and are reported as skipped when the account or filesystem cannot create links; unrelated checks still run. Linux CI requires those two tests to run, then runs the analysis, export, and verification on Python 3.12. See [contributing](CONTRIBUTING.md) for development expectations.
 
-Code is MIT licensed. Source data and derived model coordinates retain their [reuse conditions and attribution](data/README.md). No code was copied from related tools.
+Code is MIT licensed. Source data and derived model coordinates retain their [reuse conditions and attribution](data/README.md).
